@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fornecedores — User Stories e critérios de aceite</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f5f5; color: #222; font: 16px/1.6 Arial, sans-serif; }
+    main { max-width: 1000px; margin: 32px auto; padding: 32px; background: #fff; }
+    header { border-bottom: 2px solid #16737a; padding-bottom: 16px; }
+    header p { margin: 0; color: #555; font-size: 14px; }
+    h1 { margin: 8px 0 0; font-size: 28px; }
+    h2 { margin-top: 32px; font-size: 22px; }
+    h3 { margin: 22px 0 8px; font-size: 17px; }
+    p { margin: 8px 0; }
+    code, pre { font-family: Consolas, monospace; font-size: 14px; }
+    code { overflow-wrap: anywhere; }
+    pre { overflow-wrap: anywhere; white-space: pre-wrap; background: #f4f6f6; border-left: 3px solid #16737a; padding: 16px; line-height: 1.65; }
+    .table { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px; border: 1px solid #ddd; text-align: left; vertical-align: top; }
+    th { background: #f4f6f6; }
+    .note { padding: 12px 16px; background: #fffaf0; border-left: 3px solid #d99b24; }
+    @media (max-width: 600px) { main { margin: 0; padding: 20px; } h1 { font-size: 24px; } }
+    @media print { body { background: #fff; } main { margin: 0; padding: 0; } h3 { break-after: avoid; } pre, tr { break-inside: avoid; } .table { overflow: visible; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>Gotas de Tecnologia · Loja QA API · Requisitos derivados do código-fonte</p>
+    <h1>Fornecedores</h1>
+  </header>
+
+  <section aria-labelledby="resumo">
+    <h2 id="resumo">Resumo dos endpoints</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Endpoint</th><th>Método</th><th>Status documentados pelo fluxo</th><th>Validações e regras principais</th></tr></thead>
+        <tbody>
+          <tr><td><code>/api/v1/fornecedores</code></td><td>GET</td><td>200, 400, 401, 500</td><td>Paginação, filtros por coluna, busca por nome e ordenação.</td></tr>
+          <tr><td><code>/api/v1/fornecedores</code></td><td>POST</td><td>201, 400, 401, 409, 422, 500</td><td>Nome obrigatório; campos, tamanhos e email; unicidade de nome.</td></tr>
+          <tr><td><code>/api/v1/fornecedores/{id}</code></td><td>GET</td><td>200, 400, 401, 404, 500</td><td>ID inteiro positivo; registro de referência pode ser consultado.</td></tr>
+          <tr><td><code>/api/v1/fornecedores/{id}</code></td><td>PUT</td><td>200, 400, 401, 403, 404, 409, 422, 500</td><td>Validação integral; campos mutáveis omitidos tornam-se null; referência protegida.</td></tr>
+          <tr><td><code>/api/v1/fornecedores/{id}</code></td><td>PATCH</td><td>200, 400, 401, 403, 404, 409, 422, 500</td><td>Corpo parcial não vazio; campos omitidos preservados; referência protegida.</td></tr>
+          <tr><td><code>/api/v1/fornecedores/{id}</code></td><td>DELETE</td><td>200, 400, 401, 403, 404, 409, 500</td><td>Referência protegida; relacionamento bloqueante gera conflito do banco.</td></tr>
+          <tr><td><code>/api/v1/fornecedores/{id}/produtos</code></td><td>GET</td><td>200, 400, 401, 404, 500</td><td>Existência do fornecedor; paginação, filtros e ordenação de produtos.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><strong>Contrato comum:</strong> sucesso JSON usa <code>data</code> e <code>mensagens</code>; erro usa <code>data: null</code> e <code>mensagens</code> com <code>codigo</code> e <code>texto</code>. Em HTTP 422, cada mensagem de validação também informa <code>campo</code>. As US abaixo estão em blocos independentes para copiar para o Azure DevOps.</p>
+    <p><strong>Autenticação:</strong> obter token em <code>POST /api/v1/token</code>, usar <code>data.token</code> no header <code>Authorization: Bearer &lt;token&gt;</code>. O endpoint de emissão é público; o JWT emitido dura 8 horas.</p>
+    <p><strong>Paginação:</strong> <code>page</code> padrão 1 (máximo 1.000.000), <code>limit</code> padrão 20 (máximo 100). A resposta inclui <code>pagination: { page, limit, total, total_pages }</code> e os headers <code>X-Page</code>, <code>X-Limit</code>, <code>X-Total-Count</code> e <code>X-Total-Pages</code>.</p>
+    <p><strong>Campos do fornecedor:</strong> <code>fornecedor_id</code> gerado pelo banco; <code>nome_fornecedor</code> texto obrigatório até 100 caracteres; <code>contato</code> texto até 100; <code>telefone</code> texto até 20; <code>email</code> texto até 150 e formato validado; <code>cidade</code> texto até 80; <code>estado</code> texto até 2; <code>ativo</code> booleano, default true no banco; <code>is_reference</code> somente leitura, default false no banco.</p>
+  </section>
+
+  <section aria-labelledby="us01">
+    <h2 id="us01">US01 — Listar fornecedores</h2>
+    <pre>Title: US01 - Listar fornecedores
+
+Description: Como pessoa estudante de QA, quero listar fornecedores com paginação e filtros, para praticar consultas de dados da API.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido. A emissão do token é pública em POST /api/v1/token e retorna o token em data.token, com token_type Bearer e validade de 8 horas. (src/middlewares/bearer-auth.js::apiAuth; src/routes/token.routes.js)
+RN02. A resposta HTTP 200 contém data, mensagens e pagination, além dos headers de paginação. Sem resultados na página, data é [] e mensagens contém LISTA_SEM_RESULTADOS com o texto definido no cenário. (src/http.js::paginated)
+RN03. page começa em 1 e aceita até 1.000.000; limit padrão 20 e aceita até 100. (src/routes/crud.js::pagination)
+RN04. Ordenação padrão é fornecedor_id crescente. order_by deve ser coluna existente do fornecedor; order aceita asc/desc sem diferenciar caixa. Empates usam fornecedor_id crescente. (src/routes/crud.js::listQuery)
+RN05. Colunas escalares aceitam filtro por igualdade. Campos numéricos aceitam sufixos _min e _max; fornecedor_id é o único campo numérico do fornecedor. Booleanos aceitam true ou false. q busca por nome_fornecedor, sem diferenciar caixa, e aceita de 1 a 100 caracteres não vazios. (src/routes/crud.js::listQuery; src/routes/fornecedores.routes.js; src/config/schema.js)
+RN06. is_reference é filtrável; registros de referência também podem ser listados. (src/config/schema.js; src/routes/crud.js::listQuery)
+
+Funcionalidade: Listar fornecedores
+
+Cenário: Listar com paginação padrão
+  Dado que possuo um token Bearer válido
+  Quando consulto GET /api/v1/fornecedores sem page e limit
+  Então recebo HTTP 200
+  E data é uma lista
+  E pagination.page é 1 e pagination.limit é 20
+  E os headers X-Page, X-Limit, X-Total-Count e X-Total-Pages estão presentes
+  E, havendo registros, mensagens é []
+  E a ordenação é por fornecedor_id crescente
+
+Cenário: Aplicar paginação, filtros e ordenação
+  Dado que possuo um token Bearer válido
+  Quando consulto GET /api/v1/fornecedores?page=2&limit=10&order_by=nome_fornecedor&order=DESC&ativo=true&is_reference=false&q=papel
+  Então recebo HTTP 200
+  E pagination.page é 2 e pagination.limit é 10
+  E data contém somente fornecedores correspondentes aos filtros
+  E os resultados são ordenados por nome_fornecedor decrescente
+  E empates são ordenados por fornecedor_id crescente
+
+Cenário: Aplicar intervalo ao ID
+  Dado que possuo um token Bearer válido
+  Quando consulto GET /api/v1/fornecedores?fornecedor_id_min=10&fornecedor_id_max=50
+  Então recebo HTTP 200
+  E cada fornecedor retornado tem fornecedor_id entre 10 e 50, inclusive
+
+Cenário: Rejeitar valor de paginação, filtro ou ordenação inválido
+  Dado que possuo um token Bearer válido
+  Quando envio page=0, limit=101, order_by inexistente, order=sideways, q vazio ou filtro incompatível com o tipo da coluna
+  Então recebo HTTP 400
+  E data é null
+  E mensagens informa o texto de validação correspondente, como "page inválido.", "limit inválido.", "Ordenação inválida." ou "Busca q inválida."
+
+Cenário: Retornar lista vazia
+  Dado que possuo um token Bearer válido
+  E não há fornecedores para os filtros e página informados
+  Quando consulto GET /api/v1/fornecedores
+  Então recebo HTTP 200
+  E data é []
+  E mensagens contém codigo LISTA_SEM_RESULTADOS
+  E mensagens contém texto "Nenhum registro encontrado nesta página para os critérios informados."
+
+Cenário: Recusar token ausente
+  Dado que não envio Authorization com esquema Bearer
+  Quando consulto GET /api/v1/fornecedores
+  Então recebo HTTP 401
+  E data é null
+  E mensagens contém codigo AUTH_TOKEN_MISSING e texto "Token de acesso não informado. Envie o header Authorization: Bearer &lt;token&gt;."
+
+Cenário: Recusar token inválido
+  Dado que envio Authorization: Bearer token-invalido
+  Quando consulto GET /api/v1/fornecedores
+  Então recebo HTTP 401
+  E data é null
+  E mensagens contém codigo AUTH_TOKEN_INVALID e texto "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="us02">
+    <h2 id="us02">US02 — Cadastrar fornecedor</h2>
+    <pre>Title: US02 - Cadastrar fornecedor
+
+Description: Como pessoa estudante de QA, quero cadastrar um fornecedor de prática, para exercitar criação e validação de dados pela API.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido. (src/middlewares/bearer-auth.js::apiAuth)
+RN02. nome_fornecedor é obrigatório, deve ser texto não vazio e aceita até 100 caracteres. (src/config/schema.js::fornecedores; src/routes/crud.js::validateBody)
+RN03. contato é texto de até 100 caracteres; telefone até 20; email até 150; cidade até 80; estado até 2. email também precisa corresponder ao formato validado pelo código. (src/config/schema.js::fornecedores; src/routes/crud.js::validateBody)
+RN04. ativo aceita booleano; quando omitido no POST, o banco aplica default true. Campos opcionais aceitam null conforme a validação genérica. (src/config/schema.js::fornecedores; src/routes/crud.js::validateBody)
+RN05. fornecedor_id e is_reference não podem ser enviados. O banco gera o ID e aplica is_reference=false por default. (src/config/schema.js::fornecedores; src/config/api-contract.js::modelSchema; src/routes/crud.js::validateBody)
+RN06. nome_fornecedor é único inclusive entre referências; comparação ignora caixa e espaços externos ou repetidos, sem remover acentos. Duplicidade verificada pela API retorna HTTP 409, RESOURCE_CONFLICT e texto específico. (src/domain/uniqueness.js::ensureUnique; src/domain/uniqueness.js::normalizeUniqueText; src/domain/uniqueness.js::duplicateError)
+RN07. Criação bem-sucedida retorna HTTP 201, registro em data e header Location apontando para o recurso criado. (src/routes/crud.js::createCrudRouter)
+
+Funcionalidade: Cadastrar fornecedor
+
+Cenário: Cadastrar fornecedor válido
+  Dado que possuo um token Bearer válido
+  E envio {"nome_fornecedor":"Papelaria Exemplo","contato":"Equipe comercial","telefone":"11987654321","email":"contato@exemplo.com","cidade":"Campinas","estado":"SP","ativo":true}
+  Quando envio POST /api/v1/fornecedores
+  Então recebo HTTP 201
+  E data contém fornecedor_id gerado pelo banco e os campos cadastrados
+  E data.is_reference é false
+  E mensagens é []
+  E Location aponta para /api/v1/fornecedores/{fornecedor_id}
+
+Cenário: Usar os valores padrão do banco
+  Dado que possuo um token Bearer válido
+  E envio {"nome_fornecedor":"Fornecedor de prática"}
+  Quando envio POST /api/v1/fornecedores
+  Então recebo HTTP 201
+  E data.ativo é true
+  E data.is_reference é false
+
+Cenário: Validar nome_fornecedor obrigatório
+  Dado que possuo um token Bearer válido
+  Quando envio o cadastro sem nome_fornecedor
+  Então recebo HTTP 422
+  E data é null
+  E mensagens contém campo nome_fornecedor, codigo CAMPO_OBRIGATORIO e texto "Campo obrigatório: nome_fornecedor."
+
+Cenário: Validar tipo, vazio e tamanho do nome
+  Dado que possuo um token Bearer válido
+  Quando envio nome_fornecedor como null, número, vazio, somente espaços ou texto com mais de 100 caracteres
+  Então recebo HTTP 422
+  E cada mensagem identifica campo nome_fornecedor e codigo FORMATO_INVALIDO
+  E o texto correspondente é "Valor deve ser um texto.", "Texto obrigatório não pode ficar vazio." ou "Texto deve ter no máximo 100 caracteres."
+
+Cenário: Validar os campos textuais opcionais
+  Dado que possuo um token Bearer válido
+  Quando envio contato acima de 100, telefone acima de 20, cidade acima de 80 ou estado acima de 2 caracteres, ou qualquer um desses campos com tipo não textual
+  Então recebo HTTP 422
+  E mensagens identifica cada campo inválido com codigo FORMATO_INVALIDO
+  E informa "Texto deve ter no máximo {limite} caracteres." ou "Valor deve ser um texto."
+
+Cenário: Validar email
+  Dado que possuo um token Bearer válido
+  Quando envio email não textual, acima de 150 caracteres ou fora do formato aceito
+  Então recebo HTTP 422
+  E mensagens identifica email com codigo FORMATO_INVALIDO
+  E para formato inválido o texto é "Email inválido."
+
+Cenário: Validar ativo
+  Dado que possuo um token Bearer válido
+  Quando envio ativo com valor que não seja booleano JSON
+  Então recebo HTTP 422
+  E mensagens identifica ativo com codigo FORMATO_INVALIDO
+  E o texto é "Valor booleano inválido."
+
+Cenário: Recusar campos gerenciados
+  Dado que possuo um token Bearer válido
+  Quando envio fornecedor_id ou is_reference no corpo
+  Então recebo HTTP 422
+  E mensagens contém codigo CAMPO_NAO_PERMITIDO
+  E o texto é "Campo não permitido: {campo}."
+
+Cenário: Recusar nome duplicado
+  Dado que já existe fornecedor chamado "Papelaria Exemplo"
+  E possuo um token Bearer válido
+  Quando cadastro "  PAPELARIA   EXEMPLO  "
+  Então recebo HTTP 409
+  E data é null
+  E mensagens contém codigo RESOURCE_CONFLICT
+  E o texto é "Já existe um registro em fornecedores com o mesmo nome."
+
+Cenário: Recusar cadastro sem token ou com token inválido
+  Dado que envio POST /api/v1/fornecedores sem token Bearer ou com token Bearer inválido
+  Quando a API autentica a requisição
+  Então recebo HTTP 401 e data é null
+  E para token ausente mensagens contém AUTH_TOKEN_MISSING e "Token de acesso não informado. Envie o header Authorization: Bearer &lt;token&gt;."
+  E para token inválido mensagens contém AUTH_TOKEN_INVALID e "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="us03">
+    <h2 id="us03">US03 — Consultar fornecedor por ID</h2>
+    <pre>Title: US03 - Consultar fornecedor por ID
+
+Description: Como pessoa estudante de QA, quero consultar um fornecedor pelo ID, para verificar seus dados cadastrados.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido. (src/middlewares/bearer-auth.js::apiAuth)
+RN02. O ID deve ser inteiro positivo, sem zeros à esquerda, e menor ou igual a 2147483647. (src/routes/crud.js::idValue)
+RN03. Fornecedores de prática e de referência podem ser consultados. (src/routes/crud.js::find; src/routes/crud.js::ensurePractice)
+RN04. A resposta de sucesso contém data com o registro e mensagens vazia. ID ausente retorna HTTP 404, RESOURCE_NOT_FOUND e "Registro não encontrado.". (src/http.js::success; src/routes/crud.js::find)
+RN05. O recurso não configura relacionamentos include; parâmetros de consulta não permitidos retornam HTTP 400. (src/routes/fornecedores.routes.js; src/routes/crud.js::selection; src/routes/crud.js::createCrudRouter)
+
+Funcionalidade: Consultar fornecedor por ID
+
+Cenário: Consultar fornecedor existente
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25
+  Quando consulto GET /api/v1/fornecedores/25
+  Então recebo HTTP 200
+  E data contém fornecedor_id igual a 25 e os campos do fornecedor
+  E mensagens é []
+
+Cenário: Consultar fornecedor de referência
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25 e is_reference igual a true
+  Quando consulto GET /api/v1/fornecedores/25
+  Então recebo HTTP 200
+  E data contém o registro de referência
+  E mensagens é []
+
+Cenário: Rejeitar ID inválido
+  Dado que possuo um token Bearer válido
+  Quando consulto ID 0, -1, 01, 1.5, abc ou 2147483648
+  Então recebo HTTP 400
+  E data é null
+  E mensagens contém codigo REQUEST_INVALID e texto "ID deve ser um inteiro positivo de até 2147483647."
+
+Cenário: Consultar ID inexistente
+  Dado que possuo um token Bearer válido
+  E não existe fornecedor com ID 999
+  Quando consulto GET /api/v1/fornecedores/999
+  Então recebo HTTP 404
+  E data é null
+  E mensagens contém codigo RESOURCE_NOT_FOUND e texto "Registro não encontrado."
+
+Cenário: Rejeitar parâmetro de consulta
+  Dado que possuo um token Bearer válido
+  Quando consulto GET /api/v1/fornecedores/25?ativo=true
+  Então recebo HTTP 400
+  E mensagens contém codigo REQUEST_INVALID e texto "Parâmetro de consulta não permitido."
+
+Cenário: Recusar token ausente ou inválido
+  Dado que consulto GET /api/v1/fornecedores/25 sem token Bearer ou com token inválido
+  Quando a API autentica a requisição
+  Então recebo HTTP 401 e data é null
+  E token ausente retorna AUTH_TOKEN_MISSING e "Token de acesso não informado. Envie o header Authorization: Bearer &lt;token&gt;."
+  E token inválido retorna AUTH_TOKEN_INVALID e "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="us04">
+    <h2 id="us04">US04 — Substituir fornecedor</h2>
+    <pre>Title: US04 - Substituir fornecedor
+
+Description: Como pessoa estudante de QA, quero substituir os dados de um fornecedor de prática, para manter o cadastro atualizado em uma única operação.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido e ID inteiro positivo até 2147483647, sem zeros à esquerda. (src/middlewares/bearer-auth.js::apiAuth; src/routes/crud.js::idValue)
+RN02. PUT exige nome_fornecedor. Campos textuais e email seguem os tipos, formatos e limites definidos no cadastro; ativo aceita booleano ou null. fornecedor_id e is_reference não podem ser enviados. (src/config/schema.js::fornecedores; src/routes/crud.js::validateBody)
+RN03. PUT substitui todos os campos mutáveis: cada campo omitido do corpo é enviado como null na atualização. (src/routes/crud.js::replacementBody)
+RN04. Um registro de referência não pode ser alterado. Para corpo válido, tentativa retorna HTTP 403, REFERENCE_PROTECTED e texto "Registro de referência protegido. Crie um registro para praticar.". (src/routes/crud.js::ensurePractice)
+RN05. Nome duplicado em outro registro retorna HTTP 409, RESOURCE_CONFLICT e texto "Já existe um registro em fornecedores com o mesmo nome.". (src/domain/uniqueness.js::ensureUnique; src/domain/uniqueness.js::duplicateError)
+RN06. ID inexistente retorna HTTP 404, RESOURCE_NOT_FOUND e texto "Registro não encontrado.". (src/routes/crud.js::find)
+
+Funcionalidade: Substituir fornecedor
+
+Cenário: Substituir fornecedor de prática
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio PUT /api/v1/fornecedores/25 com {"nome_fornecedor":"Distribuidora Exemplo","contato":"Vendas","telefone":"11999990000","email":"vendas@exemplo.com","cidade":"Campinas","estado":"SP","ativo":false}
+  Então recebo HTTP 200
+  E data contém o registro atualizado com fornecedor_id igual a 25
+  E mensagens é []
+
+Cenário: Aplicar substituição aos campos omitidos
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25 e dados em todos os campos opcionais
+  Quando envio PUT /api/v1/fornecedores/25 com {"nome_fornecedor":"Distribuidora Exemplo"}
+  Então recebo HTTP 200
+  E nome_fornecedor é "Distribuidora Exemplo"
+  E contato, telefone, email, cidade, estado e ativo são enviados como null pela operação de substituição
+
+Cenário: Validar nome obrigatório e tamanho
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio PUT sem nome_fornecedor
+  Então recebo HTTP 422
+  E mensagens identifica nome_fornecedor com CAMPO_OBRIGATORIO e "Campo obrigatório: nome_fornecedor."
+  Quando envio nome_fornecedor nulo, não textual, vazio, somente espaços ou maior que 100 caracteres
+  Então recebo HTTP 422
+  E mensagens identifica nome_fornecedor com FORMATO_INVALIDO e o texto de validação correspondente
+
+Cenário: Validar os demais campos
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio contato acima de 100, telefone acima de 20, email acima de 150, cidade acima de 80 ou estado acima de 2 caracteres, ou tipos inválidos
+  Então recebo HTTP 422
+  E mensagens identifica cada campo inválido com FORMATO_INVALIDO
+  E email fora do formato retorna "Email inválido."
+  E ativo diferente de booleano ou null retorna "Valor booleano inválido."
+
+Cenário: Recusar campos gerenciados
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio fornecedor_id ou is_reference no corpo
+  Então recebo HTTP 422
+  E mensagens contém CAMPO_NAO_PERMITIDO e "Campo não permitido: {campo}."
+
+Cenário: Recusar nome duplicado
+  Dado que existe outro fornecedor chamado "Distribuidora Exemplo"
+  E existe fornecedor de prática com ID 25
+  E possuo um token Bearer válido
+  Quando envio PUT com nome_fornecedor " DISTRIBUIDORA   EXEMPLO "
+  Então recebo HTTP 409
+  E mensagens contém RESOURCE_CONFLICT e "Já existe um registro em fornecedores com o mesmo nome."
+
+Cenário: Impedir substituição de referência
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de referência com ID 25
+  Quando envio PUT /api/v1/fornecedores/25 com corpo válido
+  Então recebo HTTP 403
+  E mensagens contém REFERENCE_PROTECTED e "Registro de referência protegido. Crie um registro para praticar."
+  E o registro permanece inalterado
+
+Cenário: Substituir ID inexistente
+  Dado que possuo um token Bearer válido
+  E não existe fornecedor com ID 999
+  Quando envio PUT /api/v1/fornecedores/999 com corpo válido
+  Então recebo HTTP 404
+  E mensagens contém RESOURCE_NOT_FOUND e "Registro não encontrado."
+
+Cenário: Recusar token ausente ou inválido
+  Dado que envio PUT /api/v1/fornecedores/25 sem token Bearer ou com token inválido
+  Quando a API autentica a requisição
+  Então recebo HTTP 401 e data é null
+  E token ausente retorna AUTH_TOKEN_MISSING
+  E token inválido retorna AUTH_TOKEN_INVALID e "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="us05">
+    <h2 id="us05">US05 — Atualizar fornecedor parcialmente</h2>
+    <pre>Title: US05 - Atualizar parcialmente um fornecedor
+
+Description: Como pessoa estudante de QA, quero atualizar parcialmente um fornecedor de prática, para modificar somente os campos necessários.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido e ID inteiro positivo até 2147483647, sem zeros à esquerda. (src/middlewares/bearer-auth.js::apiAuth; src/routes/crud.js::idValue)
+RN02. PATCH exige objeto JSON não vazio; os campos omitidos permanecem inalterados. (src/routes/crud.js::validateBody; src/routes/crud.js::createCrudRouter)
+RN03. Campos permitidos: nome_fornecedor, contato, telefone, email, cidade, estado e ativo. Aplicam-se os tipos e limites do cadastro; fornecedor_id e is_reference são proibidos. (src/config/schema.js::fornecedores; src/routes/crud.js::validateBody)
+RN04. nome_fornecedor é obrigatório apenas no POST e PUT; no PATCH pode ser omitido. Se informado, não pode ser null, vazio, somente espaços ou maior que 100 caracteres. (src/routes/crud.js::validateBody)
+RN05. Referências são protegidas contra PATCH; ID inexistente retorna HTTP 404. (src/routes/crud.js::ensurePractice; src/routes/crud.js::find)
+RN06. Nome informado deve continuar único; comparação ignora caixa e espaços externos ou repetidos. (src/domain/uniqueness.js::ensureUnique; src/domain/uniqueness.js::normalizeUniqueText)
+
+Funcionalidade: Atualizar parcialmente um fornecedor
+
+Cenário: Atualizar somente um campo
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25 e telefone "11987654321"
+  Quando envio PATCH /api/v1/fornecedores/25 com {"telefone":"11900001111"}
+  Então recebo HTTP 200
+  E data.telefone é "11900001111"
+  E os demais campos mantêm seus valores anteriores
+  E mensagens é []
+
+Cenário: Atualizar nome e aceitar o limite
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio nome_fornecedor textual não vazio com até 100 caracteres
+  Então recebo HTTP 200
+  E data.nome_fornecedor contém o valor atualizado
+
+Cenário: Validar campos textuais e email enviados
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio campo textual com tipo inválido ou tamanho acima do limite, ou email fora do formato aceito
+  Então recebo HTTP 422
+  E mensagens identifica os campos inválidos com FORMATO_INVALIDO
+  E os limites são nome_fornecedor 100, contato 100, telefone 20, email 150, cidade 80 e estado 2
+  E email em formato inválido retorna "Email inválido."
+
+Cenário: Validar ativo
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio ativo com valor que não seja booleano JSON ou null
+  Então recebo HTTP 422
+  E mensagens identifica ativo com FORMATO_INVALIDO e "Valor booleano inválido."
+
+Cenário: Recusar campos gerenciados
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio fornecedor_id ou is_reference
+  Então recebo HTTP 422
+  E mensagens contém CAMPO_NAO_PERMITIDO e "Campo não permitido: {campo}."
+
+Cenário: Recusar corpo vazio
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25
+  Quando envio PATCH com {}
+  Então recebo HTTP 400
+  E data é null
+  E mensagens contém REQUEST_INVALID e "Corpo deve ser um objeto JSON não vazio."
+
+Cenário: Recusar nome duplicado
+  Dado que existe outro fornecedor chamado "Papelaria Exemplo"
+  E existe fornecedor de prática com ID 25
+  E possuo um token Bearer válido
+  Quando atualizo nome_fornecedor para " PAPELARIA   EXEMPLO "
+  Então recebo HTTP 409
+  E mensagens contém RESOURCE_CONFLICT e "Já existe um registro em fornecedores com o mesmo nome."
+
+Cenário: Impedir atualização de referência
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de referência com ID 25
+  Quando envio PATCH /api/v1/fornecedores/25 com corpo válido e não vazio
+  Então recebo HTTP 403
+  E mensagens contém REFERENCE_PROTECTED e "Registro de referência protegido. Crie um registro para praticar."
+  E o registro permanece inalterado
+
+Cenário: Atualizar ID inexistente
+  Dado que possuo um token Bearer válido
+  E não existe fornecedor com ID 999
+  Quando envio PATCH /api/v1/fornecedores/999 com corpo válido e não vazio
+  Então recebo HTTP 404
+  E mensagens contém RESOURCE_NOT_FOUND e "Registro não encontrado."
+
+Cenário: Recusar token ausente ou inválido
+  Dado que envio PATCH /api/v1/fornecedores/25 sem token Bearer ou com token inválido
+  Quando a API autentica a requisição
+  Então recebo HTTP 401 e data é null
+  E token ausente retorna AUTH_TOKEN_MISSING
+  E token inválido retorna AUTH_TOKEN_INVALID e "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="us06">
+    <h2 id="us06">US06 — Excluir fornecedor</h2>
+    <pre>Title: US06 - Excluir fornecedor
+
+Description: Como pessoa estudante de QA, quero excluir um fornecedor de prática, para remover registros de teste que não são mais necessários.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido e ID inteiro positivo até 2147483647, sem zeros à esquerda. (src/middlewares/bearer-auth.js::apiAuth; src/routes/crud.js::idValue)
+RN02. Fornecedor de referência não pode ser excluído; a API retorna HTTP 403, REFERENCE_PROTECTED e "Registro de referência protegido. Crie um registro para praticar.". (src/routes/crud.js::ensurePractice)
+RN03. Exclusão bem-sucedida retorna HTTP 200 com data contendo fornecedor_id e deleted=true, e mensagens vazia. (src/routes/crud.js::createCrudRouter; src/http.js::success)
+RN04. ID inexistente retorna HTTP 404, RESOURCE_NOT_FOUND e "Registro não encontrado.". (src/routes/crud.js::find)
+RN05. Se o banco rejeitar a exclusão por chave estrangeira, a API retorna HTTP 409, RESOURCE_CONFLICT e "Relacionamento inválido. O registro relacionado não existe ou ainda está em uso.". (src/middlewares/error-handler.js::normalize)
+
+Funcionalidade: Excluir fornecedor
+
+Cenário: Excluir fornecedor de prática sem relacionamento impeditivo
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de prática com ID 25 sem relacionamento impeditivo
+  Quando envio DELETE /api/v1/fornecedores/25
+  Então recebo HTTP 200
+  E data é {"fornecedor_id":25,"deleted":true}
+  E mensagens é []
+  E uma consulta posterior do ID retorna HTTP 404
+
+Cenário: Impedir exclusão de referência
+  Dado que possuo um token Bearer válido
+  E existe fornecedor de referência com ID 25
+  Quando envio DELETE /api/v1/fornecedores/25
+  Então recebo HTTP 403
+  E mensagens contém REFERENCE_PROTECTED e "Registro de referência protegido. Crie um registro para praticar."
+  E o registro permanece existente
+
+Cenário: Recusar ID inválido
+  Dado que possuo um token Bearer válido
+  Quando envio DELETE com ID 0, -1, 01, 1.5, abc ou 2147483648
+  Então recebo HTTP 400
+  E mensagens contém REQUEST_INVALID e "ID deve ser um inteiro positivo de até 2147483647."
+
+Cenário: Recusar ID inexistente
+  Dado que possuo um token Bearer válido
+  E não existe fornecedor com ID 999
+  Quando envio DELETE /api/v1/fornecedores/999
+  Então recebo HTTP 404
+  E mensagens contém RESOURCE_NOT_FOUND e "Registro não encontrado."
+
+Cenário: Recusar exclusão bloqueada por relacionamento
+  Dado que possuo um token Bearer válido
+  E o banco possui um relacionamento que impede a exclusão do fornecedor de prática
+  Quando envio DELETE para esse fornecedor
+  Então recebo HTTP 409
+  E mensagens contém RESOURCE_CONFLICT
+  E o texto é "Relacionamento inválido. O registro relacionado não existe ou ainda está em uso."
+
+Cenário: Recusar parâmetros de consulta
+  Dado que possuo um token Bearer válido
+  Quando envio DELETE /api/v1/fornecedores/25?ativo=true
+  Então recebo HTTP 400
+  E mensagens contém REQUEST_INVALID e "Parâmetros de consulta não permitidos."
+
+Cenário: Recusar token ausente ou inválido
+  Dado que envio DELETE /api/v1/fornecedores/25 sem token Bearer ou com token inválido
+  Quando a API autentica a requisição
+  Então recebo HTTP 401 e data é null
+  E token ausente retorna AUTH_TOKEN_MISSING
+  E token inválido retorna AUTH_TOKEN_INVALID e "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="us07">
+    <h2 id="us07">US07 — Consultar produtos relacionados</h2>
+    <pre>Title: US07 - Consultar produtos relacionados ao fornecedor
+
+Description: Como pessoa estudante de QA, quero consultar os produtos de um fornecedor com paginação e filtros, para verificar os dados relacionados ao cadastro.
+
+Acceptance Criteria:
+
+Regras de negócio:
+RN01. A operação exige token Bearer válido. (src/middlewares/bearer-auth.js::apiAuth)
+RN02. O ID do fornecedor deve ser inteiro positivo até 2147483647, sem zeros à esquerda. O fornecedor pai deve existir; caso contrário, retorna HTTP 404, RESOURCE_NOT_FOUND e "Registro não encontrado.". (src/routes/crud.js::idValue; src/routes/crud.js::find)
+RN03. A relação é determinada pelo ID da URL; fornecedor_id na query retorna HTTP 400 e "A relação é definida pelo ID da URL.". (src/routes/crud.js::createCrudRouter)
+RN04. page padrão 1, máximo 1.000.000; limit padrão 20, máximo 100. Ordenação padrão produto_id crescente. order_by deve ser coluna existente de produtos; order aceita asc/desc sem diferenciar caixa. Empates usam produto_id crescente. (src/routes/crud.js::pagination; src/routes/crud.js::listQuery; src/routes/fornecedores.routes.js)
+RN05. Filtros escalares usam colunas de produtos; campos numéricos e datas/timestamps aceitam _min e _max. q busca nome_produto e aceita até 100 caracteres não vazios. (src/routes/crud.js::listQuery; src/routes/fornecedores.routes.js; src/config/schema.js)
+RN06. Resposta HTTP 200 contém data, mensagens, pagination e headers de paginação. Lista sem resultados retorna LISTA_SEM_RESULTADOS e "Nenhum registro encontrado nesta página para os critérios informados.". (src/http.js::paginated)
+
+Funcionalidade: Consultar produtos relacionados ao fornecedor
+
+Cenário: Listar produtos com paginação padrão
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25
+  Quando consulto GET /api/v1/fornecedores/25/produtos sem parâmetros de paginação
+  Então recebo HTTP 200
+  E data contém somente produtos cujo fornecedor_id é 25
+  E pagination.page é 1 e pagination.limit é 20
+  E os resultados são ordenados por produto_id crescente
+  E os headers X-Page, X-Limit, X-Total-Count e X-Total-Pages estão presentes
+
+Cenário: Filtrar, paginar e ordenar produtos
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25
+  Quando consulto GET /api/v1/fornecedores/25/produtos?page=2&limit=10&order_by=nome_produto&order=DESC&q=caderno&ativo=true
+  Então recebo HTTP 200
+  E data contém produtos do fornecedor 25 que atendem aos filtros
+  E pagination.page é 2 e pagination.limit é 10
+  E os resultados são ordenados por nome_produto decrescente
+  E empates são ordenados por produto_id crescente
+
+Cenário: Rejeitar paginação, filtro ou ordenação inválidos
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25
+  Quando envio paginação fora dos limites, ordenação inválida, q vazio ou filtro incompatível com o schema de produtos
+  Então recebo HTTP 400
+  E data é null
+  E mensagens informa o texto específico do parâmetro inválido
+
+Cenário: Impedir sobrescrita do relacionamento pela query
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25
+  Quando consulto GET /api/v1/fornecedores/25/produtos?fornecedor_id=30
+  Então recebo HTTP 400
+  E mensagens contém REQUEST_INVALID e "A relação é definida pelo ID da URL."
+
+Cenário: Consultar fornecedor inexistente
+  Dado que possuo um token Bearer válido
+  E não existe fornecedor com ID 999
+  Quando consulto GET /api/v1/fornecedores/999/produtos
+  Então recebo HTTP 404
+  E mensagens contém RESOURCE_NOT_FOUND e "Registro não encontrado."
+
+Cenário: Não encontrar produtos
+  Dado que possuo um token Bearer válido
+  E existe fornecedor com ID 25
+  E não há produtos que atendam aos filtros
+  Quando consulto GET /api/v1/fornecedores/25/produtos
+  Então recebo HTTP 200
+  E data é []
+  E mensagens contém LISTA_SEM_RESULTADOS e "Nenhum registro encontrado nesta página para os critérios informados."
+
+Cenário: Recusar token ausente ou inválido
+  Dado que envio GET /api/v1/fornecedores/25/produtos sem token Bearer ou com token inválido
+  Quando a API autentica a requisição
+  Então recebo HTTP 401 e data é null
+  E token ausente retorna AUTH_TOKEN_MISSING
+  E token inválido retorna AUTH_TOKEN_INVALID e "Token de acesso inválido."</pre>
+  </section>
+
+  <section aria-labelledby="fontes">
+    <h2 id="fontes">Fontes consultadas no código</h2>
+    <ul>
+      <li><code>src/routes/fornecedores.routes.js</code> — configuração do recurso e relação com produtos.</li>
+      <li><code>src/routes/crud.js</code> — validação de corpo, IDs, paginação, filtros, ordenação e CRUD.</li>
+      <li><code>src/config/schema.js</code> — campos, tipos, limites, obrigatoriedade e defaults.</li>
+      <li><code>src/domain/uniqueness.js</code> — unicidade e normalização do nome.</li>
+      <li><code>src/http.js</code>, <code>src/middlewares/bearer-auth.js</code> e <code>src/middlewares/error-handler.js</code> — envelope, autenticação e erros.</li>
+      <li><code>src/routes/token.routes.js</code> e <code>src/config/api-token.js</code> — emissão e validade do token.</li>
+    </ul>
+    <p>Observação: validações de campos inválidos usam HTTP 422. Os códigos e textos apresentados nos cenários são os definidos pela implementação genérica de CRUD, salvo comportamento explicitamente dependente do banco.</p>
+  </section>
+</main>
+</body>
+</html>
