@@ -100,7 +100,7 @@ test.describe('Fluxo CRUD de Transportadoras', () => {
         expect(atualizacaoBody.mensagens).toEqual([]);
     });
 
-       test('Consultar atulização da transportadora pelo ID', async ({ request }) => {
+    test('Consultar atulização da transportadora pelo ID', async ({ request }) => {
 
         const consultaResponse = await request.get(`/api/v1/transportadoras/${transportadoraId}`, {
             headers: {
@@ -112,12 +112,49 @@ test.describe('Fluxo CRUD de Transportadoras', () => {
 
         const consultaBody = await consultaResponse.json();
 
-       
+
         expect(consultaBody.data.nome_transportadora).toBe(transportadoraAtualizada.nome_transportadora);
         expect(consultaBody.data.telefone).toBe(transportadoraAtualizada.telefone);
         expect(consultaBody.data.prazo_medio_dias).toBe(transportadoraAtualizada.prazo_medio_dias);
         expect(consultaBody.data.ativo).toBe(transportadoraAtualizada.ativo);
-    
+
+    });
+
+    test('Excluir transportadora pelo ID', async ({ request }) => {
+
+        const exclusaoResponse = await request.delete(`/api/v1/transportadoras/${transportadoraId}`, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        expect(exclusaoResponse.status()).toBe(200);
+
+        const exclusaoBody = await exclusaoResponse.json();
+
+        expect(exclusaoBody.data.transportadora_id).toBe(transportadoraId);
+        expect(exclusaoBody.data.deleted).toBe(true);
+        expect(exclusaoBody.mensagens).toEqual([]);
+
+    });
+
+    test('Consultar exclusão da transportadora pelo ID', async ({ request }) => {
+
+        const consultaResponse = await request.get(`/api/v1/transportadoras/${transportadoraId}`, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+        expect(consultaResponse.status()).toBe(404);
+
+
+        const consultaBody = await consultaResponse.json();
+
+
+        expect(consultaBody.data).toBeNull();
+        expect(consultaBody.mensagens[0].codigo).toBe('RESOURCE_NOT_FOUND');
+        expect(consultaBody.mensagens[0].texto).toBe('Registro não encontrado.');
+
     });
 
 });
