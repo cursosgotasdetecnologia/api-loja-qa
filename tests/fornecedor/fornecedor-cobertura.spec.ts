@@ -66,7 +66,7 @@ test.describe('POST /api/v1/fornecedores - Cobertura de Criação', () => {
         expect(response.status()).toBe(422);
     });
 
-    test.skip('Não deve permitir cadastrar com e-mail inválido (HTTP 422)', async ({ request }) => {
+    test('Não deve permitir cadastrar com e-mail inválido (HTTP 422)', async ({ request }) => {
         const response = await request.post(ENDPOINT, {
             headers,
             data: {
@@ -182,7 +182,7 @@ test.describe('PUT /api/v1/fornecedores/{id} - Cobertura de Atualização', () =
         headers = { Authorization: `Bearer ${token}` };
     });
 
-    test.skip('Deve atualizar fornecedor de prática com sucesso (HTTP 200)', async ({ request }) => {
+    test('Deve atualizar fornecedor de prática com sucesso (HTTP 200)', async ({ request }) => {
         const cadastroResponse = await request.post(ENDPOINT, {
             headers,
             data: { nome_fornecedor: `Fornecedor prática QA ${Date.now()}` }
