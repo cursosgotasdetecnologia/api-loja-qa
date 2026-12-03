@@ -1,16 +1,23 @@
 {
   "name": "api-loja-qa",
   "version": "1.0.0",
-  "description": "Projeto de automação de testes de API com Playwright e TypeScript.",
-  "main": "index.js",
-  "scripts": {},
+  "description": "Projeto essencial de automação de testes de API com Playwright e TypeScript.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:clientes": "playwright test tests/clientes",
+    "test:fornecedores": "playwright test tests/fornecedor",
+    "test:transportadoras": "playwright test tests/transportadora",
+    "lint": "eslint .",
+    "report": "playwright show-report"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cursosgotasdetecnologia/api-loja-qa.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/cursosgotasdetecnologia/api-loja-qa/issues"
